@@ -172,7 +172,7 @@ describe('DashboardWorkoutSection', () => {
     expect(screen.getByTestId('week-dot-3').dataset.done).toBe('true') // 목
     expect(screen.getByTestId('week-dot-0').dataset.done).toBe('false') // 월
     expect(container.textContent).toContain('2500kg')
-    expect(screen.getByText('하체가 적어요. 다음 루틴에서 늘려보세요')).toBeTruthy()
+    expect(screen.getByText('하체 세트가 적어요(상체 3 · 하체 1세트). 다음 루틴에서 늘려보세요')).toBeTruthy() // 막대는 kg, 문구는 세트 수
     expect(screen.getAllByText('가슴').length).toBeGreaterThan(0)
     expect(screen.getByText('최근 기록')).toBeTruthy()
     expect(container.textContent).not.toMatch(BAD)

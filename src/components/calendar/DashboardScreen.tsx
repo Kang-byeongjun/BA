@@ -8,6 +8,7 @@ import InBodyTrend from '../profile/InBodyTrend'
 import DashboardWorkoutSection from '../workout/DashboardWorkoutSection'
 import InBodyResult from '../profile/InBodyResult'
 import TrendReport from '../trend/TrendReport'
+import WeekTodoCard from '../trend/WeekTodoCard'
 import DashboardPreviewModal from './DashboardPreviewModal'
 import AiCoachingCard from './AiCoachingCard'
 import MealWeekTrend from './MealWeekTrend'
@@ -49,6 +50,7 @@ export default function DashboardScreen() {
         {tab === 'week' && (
           <>
             <AiCoachingCard onShowTrend={() => setTab('trend')} />
+            <WeekTodoCard />
             <WeekGlanceCard meals={meals} target={nutritionTarget} history={inBodyHistory} />
             <DashboardWorkoutSection />
             {nutritionTarget && weekSummary && (

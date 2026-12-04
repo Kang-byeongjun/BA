@@ -250,7 +250,14 @@ describe('식단 패턴', () => {
     const p = findDietPatterns(diet(weekendDiet(1800)), TARGET)
     expect(ids(p)).toContain('weekend_overeating')
     const weekend = p.find((x) => x.id === 'weekend_overeating')!
-    expect(weekend.todo).toEqual({ text: '주말 한 끼는 가볍게 먹기', current: 0, target: 1, unit: '끼/주말' })
+    // 초과한 주말 음식이 없으면 칼로리 상한이 할 일
+    expect(weekend.todo).toEqual({
+      text: '주말은 하루 1,650kcal 이하로',
+      current: 1800,
+      target: 1650,
+      unit: 'kcal',
+      rule: { type: 'calorie-limit', scope: 'weekend', max: 1650 },
+    })
     expect(weekend.evidence).toContainEqual({ label: '주말 하루 권장 상한', value: 1650, unit: 'kcal' })
     expect(ids(findDietPatterns(diet(weekendDiet(1790)), TARGET))).not.toContain('weekend_overeating')
   })
@@ -258,7 +265,14 @@ describe('식단 패턴', () => {
     const make = (name: string, slot: MealSlot) =>
       diet(everyDay((d) => (d % 7 >= 5 ? [meal(d, 1000, { protein: 50 }), meal(d, 2000, { slot, name, protein: 50 })] : [meal(d, 1500, { protein: 100 })])))
     const of = (name: string, slot: MealSlot) => findDietPatterns(make(name, slot), TARGET).find((p) => p.id === 'weekend_overeating')!
-    expect(of('치킨', '저녁').todo).toEqual({ text: '주말 저녁 치킨은 한 번만', current: 2, target: 1, unit: '회/주말', food: '치킨' })
+    expect(of('치킨', '저녁').todo).toEqual({
+      text: '주말 저녁 치킨은 한 번만',
+      current: 2,
+      target: 1,
+      unit: '회/주말',
+      food: '치킨',
+      rule: { type: 'food-limit', food: '치킨', scope: 'weekend', max: 1 },
+    })
     expect(of('피자', '간식').todo.text).toBe('주말 간식 피자는 한 번만')
     expect(of('치킨', '저녁').evidence).toContainEqual({ label: '주말 하루 권장 상한', value: 2200, unit: 'kcal' })
   })
@@ -319,10 +333,18 @@ describe('식단 패턴', () => {
     expect(at(79).find((p) => p.id === 'protein_low')!.todo.text).toBe('단백질을 하루 21g 더 먹기')
     expect(ids(at(80))).not.toContain('protein_low')
   })
+  it('단백질 할 일은 하루 25g까지(부족분이 더 커도). 점검 기준도 그만큼, 피드백의 부족분은 실제 값', () => {
+    const at = (g: number) => findDietPatterns(diet(everyDay((d) => [meal(d, 1900, { protein: g })])), TARGET).find((p) => p.id === 'protein_low')!
+    const big = at(50) // 목표 100g → 부족분 50g
+    expect(big.todo.text).toBe('단백질을 하루 25g 더 먹기')
+    expect(big.todo.rule).toEqual({ type: 'protein-min', base: 50, target: 75 })
+    expect([big.todo.current, big.todo.target]).toEqual([50, 100])
+    expect(at(76).todo.rule).toEqual({ type: 'protein-min', base: 76, target: 100 }) // 부족분 24g은 그대로
+  })
   it('너무 적게 먹음: 목표의 70% 미만인 날이 절반 이상', () => {
     const at = (lowDays: number) => findDietPatterns(diet(everyDay((d) => [meal(d, d < lowDays ? 1399 : 1400, { protein: 100 })])), TARGET)
     const under = at(7).find((p) => p.id === 'under_eating')!
-    expect(under.todo).toEqual({ text: '하루 한 끼 더 챙겨 먹기', current: 1, target: 2, unit: '끼/일' })
+    expect(under.todo).toEqual({ text: '하루 한 끼 더 챙겨 먹기', current: 1, target: 2, unit: '끼/일', rule: { type: 'meals-min', base: 1, target: 2 } })
     expect(under.evidence).toContainEqual({ label: '하루 권장 최소', value: 1800, unit: 'kcal' })
     expect(ids(at(6))).not.toContain('under_eating')
   })
@@ -466,7 +488,7 @@ describe('피드백 고르기', () => {
     headline: { label: '', value: 0, unit: '' },
     evidence: [],
     strength,
-    todo: { text: '', current: 0, target: 0, unit: '' },
+    todo: { text: '', current: 0, target: 0, unit: '', rule: { type: 'manual' } },
   })
   const ind = (id: IndicatorId, status: Indicator['status'] = 'poor'): Indicator => ({ id, label: id, status })
   const all = [

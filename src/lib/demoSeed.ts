@@ -9,6 +9,7 @@ import { toCorrectedStandardRange } from './inBodyRangeCorrection'
 import { EXERCISE_CATALOG } from './exerciseCatalog'
 import { sortInBodyHistory } from './inBodyHistoryOrder'
 import { loadFromStorage } from './storage'
+import { TODO_CHECKS_KEY } from './todoChecks'
 import type { RecordedExercise, WorkoutSessionRecord } from './workoutHistory'
 
 export const SEED_ID_PREFIX = 'demo-seed-'
@@ -24,8 +25,9 @@ export const DEMO_SEED_KEYS = [
   'workoutProfile',
   'workoutRoutine',
   'workoutRoutineEdit',
+  TODO_CHECKS_KEY,
 ] as const
-/** 시연 데이터로 "교체"하는 키(나머지는 백업만 하고 그대로 둔다) */
+/** 시연 데이터로 "교체"하는 키(나머지는 백업만 하고 그대로 둔다. 할 일 기록은 비운다) */
 export const DEMO_REPLACED_KEYS = ['inBodyHistory', 'workouts', 'workoutHistory', 'meals'] as const
 
 const PREFIX = 'ai-diet-app:'
@@ -107,6 +109,7 @@ export function findProfileMismatch(profile: UserProfile | null, inBody: InBodyH
 
 // ---------------------------------------------------------------------------
 // 운동 기록: 최근 49일, 19회, 오늘은 없음
+// 그 앞 구간(6주 전~4주 전)에는 9일 연속 휴식이 있어 "연속 휴식은 3일 이하로"가 할 일이 되고, 마지막 구간에는 4일 연속 휴식(19~16일 전)이 있어 절반만 지킨다.
 // 마지막 인바디 구간(4주 전~1주 전)은 벤치프레스는 늘고, 스쿼트는 60kg×10회 그대로, 하체 세트가 적다.
 // 무게는 체중 107kg 초중급 남성 기준으로 종목마다 날짜별로 정한다(덤벨은 한 손 무게).
 // ---------------------------------------------------------------------------
@@ -193,8 +196,8 @@ export function readRoutineDays(): SeedRoutineDay[] {
 
 /** 시연 기록에 넣는 부위(복근·유산소는 볼륨이 없어 뺀다) */
 const SEED_GROUPS: MuscleGroup[] = ['CHEST', 'SHOULDER', 'BACK', 'ARM', 'LEGS']
-// 모두 어제 이전(오늘 없음). 앞의 7회는 지난 구간, 뒤의 9회(20일 전~)는 진단 카드의 "최근 3주"
-const SESSION_DAYS_AGO = [48, 45, 41, 38, 36, 34, 30, 27, 25, 23, 20, 18, 16, 13, 11, 9, 6, 4, 2]
+// 모두 어제 이전(오늘 없음). 뒤의 9회(21일 전~)는 진단 카드의 "최근 3주". 20일 전과 15일 전 사이 4일은 쉰다
+const SESSION_DAYS_AGO = [48, 45, 42, 41, 31, 30, 29, 27, 25, 23, 21, 20, 15, 13, 11, 9, 6, 4, 2]
 const SESSION_MINUTES = [50, 55, 47, 58, 49, 53, 46, 54, 51, 56, 52, 48, 57, 45, 60, 50, 55, 47, 58]
 /** 루틴 일차를 맞추는 기준: 이 순번(27일 전)의 운동이 루틴 1일차 */
 const FIRST_DAY_INDEX = SESSION_DAYS_AGO.indexOf(27)
@@ -204,8 +207,8 @@ const LAST_INTERVAL_FROM = 28
 const BENCH: SeedRoutineExercise = { id: 'C03', name: '바벨 벤치 프레스', group: 'CHEST' }
 const SQUAT: SeedRoutineExercise = { id: 'L02', name: '바벨 스쿼트', group: 'LEGS' }
 /** 루틴에 없어도 이날에는 벤치프레스·스쿼트를 넣는다(주 1회씩) */
-const BENCH_DAYS_AGO = [27, 20, 13, 6]
-const SQUAT_DAYS_AGO = [23, 16, 9, 2]
+const BENCH_DAYS_AGO = [27, 21, 13, 6]
+const SQUAT_DAYS_AGO = [23, 15, 9, 2]
 /** 대표 종목(벤치·스쿼트)은 5세트: 운동 분석의 "대표 종목"으로 잡히게 */
 const MAIN_SETS = 5
 const MAIN_REPS = 10
@@ -318,8 +321,9 @@ function buildWorkouts(now: number, routine: SeedRoutineDay[]): { workouts: Work
 
 // ---------------------------------------------------------------------------
 // 식단 기록: 어제까지 49일, 오늘은 없음
-// - 최근 7일: 하루 3~4끼(진단 카드용 달성률이 섞이게)
+// - 최근 7일: 하루 3~4끼(진단 카드용 달성률이 섞이게). 가장 가까운 주말 저녁에 맥주 한 번(할 일을 지킨 모습)
 // - 마지막 인바디 구간(4주 전~1주 전): 저녁이 크고, 주말에는 야식(치킨·맥주·라면·피자 등). 요일마다 칼로리가 다르다
+// - 그 앞 구간(6주 전~4주 전): 칼로리는 평범하고 단백질이 적다("단백질을 하루 …g 더 먹기"가 할 일이 된다)
 // - 그 전: 평범한 하루 3~4끼
 // ---------------------------------------------------------------------------
 
@@ -433,6 +437,13 @@ const WEEKEND_MENUS: [MealT, MealT][] = [
   [dinner(CHICKEN), snack('치즈 케이크', 120, 390, 7, 32, 26, 1)],
   [dinner(JOKBAL, BEER), snack('떡볶이', 250, 400, 8, 78, 6, 3)],
 ]
+/** 그 앞 구간이 시작되는 날(6주 전) */
+const PREVIOUS_INTERVAL_FROM = 42
+/**
+ * 그 앞 구간의 하루 단백질(g). 식단 목표 칼로리와 상관없이 이 값으로 맞춘다. 칼로리는 그대로(줄인 단백질만큼 탄수화물).
+ * 하루 약 90g으로 단백질 목표(130~167g)의 80% 미만이 되어 "단백질을 하루 25g 더 먹기"가 할 일이 되고, 마지막 구간에 25g 넘게 늘어 지킨다.
+ */
+const PREVIOUS_PROTEIN_G = 88
 /** 마지막 구간의 요일별 하루 칼로리(일~토 순, Date.getDay()). 평일 1,600~1,900, 토·일 2,400~2,800 */
 const LAST_INTERVAL_KCAL = [2700, 1640, 1760, 1690, 1840, 1870, 2520]
 /** 같은 요일이라도 주마다 조금 다르게(구간의 1·2·3주차) */
@@ -467,6 +478,13 @@ function scaleMeal(t: MealT, kcal: number, id: string, timestamp: number): Meal 
   }
 }
 
+/** 같은 칼로리 안에서 맥주를 곁들인다. 끼니의 단백질 합은 그대로 둬서 진단 카드의 달성률이 바뀌지 않게 한다 */
+function withBeer(plain: Meal, template: MealT, kcal: number): Meal {
+  const mixed = scaleMeal({ ...template, title: `${template.title} + 맥주`, foods: [...template.foods, BEER] }, kcal, plain.id, plain.timestamp)
+  const [first, ...rest] = mixed.foods
+  return { ...mixed, protein: plain.protein, foods: [{ ...first!, protein: first!.protein + plain.protein - mixed.protein }, ...rest] }
+}
+
 export const SEED_MEAL_DAYS = 49
 /** 지난 구간(8일 전보다 오래되고 마지막 구간 전)의 하루 칼로리 % */
 const OLDER_PERCENTS = [96, 90, 102, 98, 88, 105, 94]
@@ -477,13 +495,19 @@ function buildMeals(now: number, targetKcal: number): Meal[] {
     meals.push(scaleMeal(t, kcal, `${SEED_ID_PREFIX}meal-${daysAgo}-${suffix}`, at(now, daysAgo, h, m)))
   const pick = (slot: MealSlot, n: number) => MEAL_TEMPLATES[slot][n % MEAL_TEMPLATES[slot].length]!
 
+  const isWeekendDay = (daysAgo: number) => [0, 6].includes(new Date(at(now, daysAgo, 12)).getDay())
+  /** 최근 7일 중 맥주를 곁들이는 날: 어제부터 6일 전까지에서 가장 가까운 주말(6일 안에는 반드시 하루 있다) */
+  const recentBeerDay = [1, 2, 3, 4, 5, 6].find(isWeekendDay)
+
   /** 평범한 하루: 하루 3~4끼를 그날의 목표 %에 맞춘다 */
   const normalDay = (daysAgo: number, index: number, percent: number) => {
     const slots: MealSlot[] = index % 2 === 0 ? ['아침', '점심', '저녁', '간식'] : ['아침', '점심', '저녁'] // 하루 3~4끼
     const shareSum = slots.reduce((s, sl) => s + SLOT_SHARE[sl], 0)
     for (const slot of slots) {
       const kcal = (targetKcal * (percent / 100) * SLOT_SHARE[slot]) / shareSum
-      add(daysAgo, pick(slot, index + slots.indexOf(slot)), kcal, slot, SLOT_HOURS[slot])
+      const template = pick(slot, index + slots.indexOf(slot))
+      add(daysAgo, template, kcal, slot, SLOT_HOURS[slot])
+      if (daysAgo === recentBeerDay && slot === '저녁') meals.push(withBeer(meals.pop()!, template, kcal))
     }
   }
 
@@ -509,12 +533,31 @@ function buildMeals(now: number, targetKcal: number): Meal[] {
     }
   }
 
+  /** 그 앞 구간의 하루: 평범한 칼로리, 단백질만 적다(줄인 단백질 g만큼 탄수화물 g을 늘려 칼로리는 같다) */
+  const previousDay = (daysAgo: number) => {
+    const from = meals.length
+    normalDay(daysAgo, daysAgo, OLDER_PERCENTS[daysAgo % OLDER_PERCENTS.length]!)
+    // 이미 88g보다 적은 날(목표 칼로리가 낮을 때)은 그대로 둔다(탄수화물이 음수가 되지 않게)
+    const ratio = Math.min(1, PREVIOUS_PROTEIN_G / meals.slice(from).reduce((s, m) => s + m.protein, 0))
+    for (let i = from; i < meals.length; i++) {
+      const m = meals[i]!
+      const foods = m.foods.map((f) => {
+        const protein = Math.round(f.protein * ratio)
+        return { ...f, protein, carbohydrates: f.carbohydrates + f.protein - protein }
+      })
+      const sum = (key: 'protein' | 'carbohydrates') => foods.reduce((s, f) => s + f[key], 0)
+      meals[i] = { ...m, foods, protein: sum('protein'), carbohydrates: sum('carbohydrates') }
+    }
+  }
+
   for (let daysAgo = SEED_MEAL_DAYS; daysAgo >= 1; daysAgo--) {
     if (daysAgo <= DAY_PERCENTS.length) {
       const index = DAY_PERCENTS.length - daysAgo // 7일 전(0) … 어제(6)
       normalDay(daysAgo, index, DAY_PERCENTS[index]!)
     } else if (daysAgo <= LAST_INTERVAL_FROM) {
       lastIntervalDay(daysAgo)
+    } else if (daysAgo <= PREVIOUS_INTERVAL_FROM) {
+      previousDay(daysAgo)
     } else {
       normalDay(daysAgo, daysAgo, OLDER_PERCENTS[daysAgo % OLDER_PERCENTS.length]!)
     }
@@ -575,6 +618,7 @@ export function applyDemoSeed(now: number = Date.now()): ApplyResult {
   const target = loadFromStorage<NutritionTarget | null>('nutritionTarget', null)
   const data = buildSeedData(now, { targetKcal: target?.calories })
   for (const key of DEMO_REPLACED_KEYS) localStorage.setItem(PREFIX + key, JSON.stringify(data[key]))
+  localStorage.removeItem(PREFIX + TODO_CHECKS_KEY) // 이전 기록의 할 일이 시연 점검에 섞이지 않게
   return { keptExistingBackup, mismatch: findProfileMismatch(loadFromStorage<UserProfile | null>('profile', null), data.inBodyHistory) }
 }
 
@@ -589,7 +633,9 @@ export function restoreDemoBackup(): boolean {
     return false
   }
   for (const key of DEMO_SEED_KEYS) {
-    const v = backup.values?.[key]
+    // 예전에 만든 백업에 없는 키는 건드리지 않는다
+    if (!backup.values || !(key in backup.values)) continue
+    const v = backup.values[key]
     if (typeof v === 'string') localStorage.setItem(PREFIX + key, v)
     else localStorage.removeItem(PREFIX + key)
   }

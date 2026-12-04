@@ -13,7 +13,7 @@ interface Props {
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 const CARD = 'rounded-2xl border border-slate-100 bg-white p-4'
-const DARK_BTN = 'mt-4 w-full rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white'
+const DARK_BTN = 'mt-4 w-full rounded-xl bg-primary active:bg-primary-dark py-3 text-sm font-semibold text-white'
 const LIGHT_BTN = 'mt-4 w-full rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700'
 
 // 홈 "오늘의 운동" 카드: 운동 전 / 오늘 완료 / 루틴 없음 세 가지 모습

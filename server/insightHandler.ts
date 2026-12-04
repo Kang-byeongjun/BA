@@ -35,7 +35,8 @@ You write short Korean "what to fix" lines for a fitness app's diagnosis card.
 
 <instructions>
 The app has already decided the verdict and chosen the gaps (items that are furthest from the user's goal). Do not change the verdict, and do not recalculate, change, or invent any number.
-For each gap, in the same order, write exactly one Korean line of about 25 characters in the form "cause → action", for example: 단백질이 목표의 62%예요. 오늘 +60g 채워요
+For each gap, in the same order, write exactly one Korean line of about 25 characters in the form "cause → action", for example: 단백질이 목표의 62%예요. 38% 더 채워요
+Use only the numbers and units given for that gap (current, target, difference). Do not convert them into other units such as grams, and do not say "오늘" (the numbers are averages, not today's).
 Rules: state the difference from the goal (the shortfall amount) as a number, e.g. the gap's shortfall or its target number; do not start with or use success, praise, or encouragement wording (no "성공", "잘했어요", "내일도 화이팅" etc.); no medical claims; polite 해요체; no more than 30 characters.
 A gap means the user is below the goal, so never say it was achieved.
 </instructions>

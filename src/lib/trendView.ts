@@ -344,7 +344,7 @@ function textOf(i: IntervalAnalysis, f: Feedback, target: NutritionTarget | null
     case 'protein_low': {
       const missing = Math.round(p.todo.target - p.todo.current)
       return {
-        title: '끼니마다 단백질을 더하면 목표예요',
+        title: '끼니마다 단백질이 조금씩 모자라요',
         description: `하루 ${missing}g 모자라요. 끼니당 ${Math.round(missing / PROTEIN_MEALS_PER_DAY)}g씩이에요`,
       }
     }

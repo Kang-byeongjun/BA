@@ -87,7 +87,7 @@ export default function Dashboard({ onOpenCamera, recentMeal, onDismissRecentMea
         </p>
         <button
           onClick={() => setUpdatesPanelOpen(true)}
-          className="flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-primary active:bg-primary-dark px-3 py-1.5 text-[11px] font-semibold text-white"
         >
           <Sparkles size={12} />
           업데이트 노트

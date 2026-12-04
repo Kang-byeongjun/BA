@@ -19,6 +19,7 @@ import {
 import DashboardScreen from '../calendar/DashboardScreen'
 import TrendFeedbackCard from '../trend/TrendFeedbackCard'
 import TrendReport from '../trend/TrendReport'
+import TrendTodoCard from '../trend/TrendTodoCard'
 
 const TARGET = { calories: 1920, protein: 130, carbohydrates: 200, fat: 60, fiber: 28 }
 const NOW = new Date(2026, 10, 27, 12).getTime()
@@ -46,10 +47,16 @@ const cards = () => screen.queryAllByTestId('feedback-card')
 const DIET_NOTICE = '식단 기록이 더 쌓이면 알려 드릴게요'
 const EMPTY = '인바디를 2주 간격으로 두 번 재면 분석해 드려요'
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  // 화면은 Date.now()로 "최근 7일"을 잡는다. 시연 데이터(NOW 기준)와 같은 날로 고정한다
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('변화 추이 — 결과 카드', () => {
@@ -129,7 +136,7 @@ describe('변화 추이 — 피드백 0·1·2개', () => {
     expect(within(cards()[0]!).getByText('운동')).toBeTruthy()
     const notice = screen.getByText(DIET_NOTICE)
     expect(notice.compareDocumentPosition(cards()[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(within(screen.getByTestId('trend-todo-card')).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('1개: 운동 기록이 모자라면 식단 카드만 있고 운동 안내 한 줄', () => {
@@ -170,38 +177,40 @@ describe('변화 추이 — 빈 상태: 인바디', () => {
   })
 })
 
-describe('변화 추이 — 할 일 체크', () => {
-  it('최대 2개이고, 구간 끝 날짜를 키로 저장해 다시 열어도 남는다', () => {
+describe('변화 추이 — 할 일(다음 측정까지)', () => {
+  it('최대 2개를 체크 상자 없이 자동 확인하고, 구간(시작~끝 측정일)을 키로 확인 방법까지 저장한다', () => {
     const d = seed()
-    const end = intervalKey(reportOf(d).intervals[0]!.period.to)
-    expect(end).toBe('2026-11-20')
+    const end = intervalKey(reportOf(d).intervals[0]!.period)
+    expect(end).toBe('2026-10-30~2026-11-20')
     open()
-    const boxes = () => screen.getAllByRole('checkbox') as HTMLInputElement[]
-    expect(boxes()).toHaveLength(2)
-    expect(boxes().map((b) => b.checked)).toEqual([false, false])
-    fireEvent.click(boxes()[1]!)
+    const card = within(screen.getByTestId('trend-todo-card'))
+    expect(card.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['주말 저녁 맥주는 한 번만지킴', '스쿼트 2세트, 레그 프레스 1세트 더진행 중'])
+    expect(card.queryByRole('checkbox')).toBeNull()
     expect(JSON.parse(localStorage.getItem(key(TODO_CHECKS_KEY))!)).toEqual({
       [end]: [
-        { id: 'weekend_overeating', text: '주말 저녁 맥주는 한 번만', checked: false },
-        { id: 'lower_body_imbalance', text: '스쿼트 2세트, 레그 프레스 1세트 더', checked: true },
+        { id: 'weekend_overeating', text: '주말 저녁 맥주는 한 번만', rule: { type: 'food-limit', food: '맥주', scope: 'weekend', max: 1 }, checked: false },
+        { id: 'lower_body_imbalance', text: '스쿼트 2세트, 레그 프레스 1세트 더', rule: { type: 'sets-add', group: 'LEGS', base: 9, target: 12 }, checked: false },
       ],
     })
-    cleanup()
-    open()
-    expect(boxes().map((b) => b.checked)).toEqual([false, true])
-    fireEvent.click(boxes()[1]!)
-    expect(JSON.parse(localStorage.getItem(key(TODO_CHECKS_KEY))!)[end][1].checked).toBe(false)
   })
 
-  it('다른 구간의 저장 기록은 그대로 두고, 그 체크를 이번 구간에 가져오지 않는다', () => {
-    seed()
+  it('기록으로 잴 수 없는 할 일만 직접 체크하고, 체크는 저장돼 다시 열어도 남는다. 다른 구간의 기록은 그대로', () => {
     const old = [{ id: 'weekend_overeating', text: '예전 할 일', checked: true }]
-    put(TODO_CHECKS_KEY, { '2026-10-30': old })
-    open()
-    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[]
-    expect(boxes[0]!.checked).toBe(false)
-    fireEvent.click(boxes[0]!)
-    expect(JSON.parse(localStorage.getItem(key(TODO_CHECKS_KEY))!)['2026-10-30']).toEqual(old)
+    put(TODO_CHECKS_KEY, { '2026-10-16~2026-10-30': old })
+    const todos = [{ id: 'weekend_overeating' as const, text: '식사를 천천히 하기', rule: { type: 'manual' as const } }]
+    const card = () => (
+      <TrendTodoCard storageKey="2026-10-30~2026-11-20" todos={todos} records={{ meals: [], workouts: [], workoutHistory: [] }} measuredAt={NOW} now={NOW} />
+    )
+    render(card())
+    const box = () => screen.getByRole('checkbox') as HTMLInputElement
+    expect(box().checked).toBe(false)
+    fireEvent.click(box())
+    expect(JSON.parse(localStorage.getItem(key(TODO_CHECKS_KEY))!)).toEqual({ '2026-10-16~2026-10-30': old, '2026-10-30~2026-11-20': [{ ...todos[0], checked: true }] })
+    cleanup()
+    render(card())
+    expect(box().checked).toBe(true)
+    fireEvent.click(box())
+    expect(JSON.parse(localStorage.getItem(key(TODO_CHECKS_KEY))!)['2026-10-30~2026-11-20'][0].checked).toBe(false)
   })
 })
 
@@ -228,7 +237,7 @@ describe('변화 추이 — 접힌 영역', () => {
     expect(content.className).not.toContain('hidden')
     const past = within(content).getAllByTestId('past-interval').map((li) => [...li.querySelectorAll('p')].map((p) => p.textContent))
     expect(past).toEqual([
-      ['10.16 → 10.30 (2주)', '체지방 -1.1kg · 골격근 +0.4kg', '운동 · 상체에 비해 하체가 적은 편이에요'],
+      ['10.16 → 10.30 (2주)', '체지방 -1.1kg · 골격근 +0.4kg', '식단 · 끼니마다 단백질이 조금씩 모자라요', '운동 · 긴 휴식 기간이 있었어요'],
       ['10.02 → 10.16 (2주)', '체지방 -1.9kg · 골격근 +0.6kg', '운동 기록이 부족해 피드백이 없어요'],
     ])
   })
@@ -285,7 +294,7 @@ describe('변화 추이 — 패턴별 그래프', () => {
         headline: { label: '', value: 12, unit: '' },
         evidence: [],
         strength: 0,
-        todo: { text: '', current: 60, target: 130, unit: '' },
+        todo: { text: '', current: 60, target: 130, unit: '', rule: { type: 'manual' } },
         ...(id === 'exercise_stagnation' ? { exerciseId: 'L02' } : {}),
       },
     }
@@ -363,7 +372,7 @@ describe('피드백 문장(앱이 해석용 숫자로 만든다)', () => {
       headline: { label: '', value: o.value ?? 12, unit: '' },
       evidence: [],
       strength: 0,
-      todo: { text: '', current: o.current ?? 60, target: o.target ?? 130, unit: '' },
+      todo: { text: '', current: o.current ?? 60, target: o.target ?? 130, unit: '', rule: { type: 'manual' as const } },
       exerciseId: o.exerciseId,
     }
     const target = o.kcal === null ? null : { ...TARGET, calories: o.kcal ?? TARGET.calories }
@@ -391,7 +400,7 @@ describe('피드백 문장(앱이 해석용 숫자로 만든다)', () => {
       '하루 식사가 저녁·간식에 몰려 있어요',
       '저녁·간식 55%, 목표 비중보다 하루 약 190kcal 많아요',
     ])
-    expect(textOf('protein_low', { current: 114, target: 167 })).toEqual(['끼니마다 단백질을 더하면 목표예요', '하루 53g 모자라요. 끼니당 18g씩이에요'])
+    expect(textOf('protein_low', { current: 114, target: 167 })).toEqual(['끼니마다 단백질이 조금씩 모자라요', '하루 53g 모자라요. 끼니당 18g씩이에요'])
     expect(textOf('under_eating', { value: 12, kcal: 1940, interval: avg(1320) })).toEqual(['적게 먹은 날이 절반 이상이에요', '하루 평균이 목표보다 620kcal 적어요'])
     expect(textOf('under_eating', { value: 12, kcal: 1940, interval: avg(2000) })[1]).toBe('21일 중 12일은 목표의 70%도 안 돼요')
   })

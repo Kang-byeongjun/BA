@@ -71,7 +71,7 @@ function DashboardWorkoutSectionView({ data }: { data: WorkoutCardData }) {
 }
 
 function WithRecords({ summary, weekDots }: Pick<WorkoutCardData, 'summary' | 'weekDots'>) {
-  const advice = getBalanceAdvice(summary.muscleVolumes)
+  const advice = getBalanceAdvice(summary.muscleSets) // 문구는 세트 수 기준(변화 추이와 같음), 막대는 kg 볼륨
   const maxMuscle = summary.muscleVolumes[0]?.volume ?? 0
   const noWorkoutThisWeek = summary.week.count === 0
   const thisWeekVolume = isNum(summary.volume.thisWeek) ? summary.volume.thisWeek : 0

@@ -1,5 +1,6 @@
 import type { NutritionTarget } from '../../types'
 import type { Change, IntervalAnalysis } from '../../lib/intervalReport'
+import { STATUS_LABELS, type TodoReviewItem } from '../../lib/todoProgress'
 import { buildFeedbackView, changeLabel, noFeedbackReason, otherPatternLines, periodLabel, signedNumber } from '../../lib/trendView'
 import CollapsibleCard from '../dashboard/CollapsibleCard'
 
@@ -56,15 +57,15 @@ export function TrendEvidence({ latest }: { latest: IntervalAnalysis }) {
   )
 }
 
-/** 지난 결과 보기: 최근 구간보다 앞선 구간들 */
-export function TrendHistory({ intervals, target }: { intervals: IntervalAnalysis[]; target: NutritionTarget | null }) {
+/** 지난 결과 보기: 최근 구간보다 앞선 구간들. reviews[n] = n번째 구간에서 점검한 그 앞 구간의 할 일 */
+export function TrendHistory({ intervals, reviews, target }: { intervals: IntervalAnalysis[]; reviews: TodoReviewItem[][]; target: NutritionTarget | null }) {
   return (
     <CollapsibleCard title="지난 결과 보기" summary={intervals.length > 0 ? `지난 구간 ${intervals.length}개` : '아직 지난 구간이 없어요'}>
       {intervals.length === 0 ? (
         <p className="rounded-2xl border border-slate-100 bg-white p-4 text-xs text-slate-500">아직 지난 구간이 없어요</p>
       ) : (
         <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-white px-4">
-          {intervals.map((i) => (
+          {intervals.map((i, n) => (
             <li key={i.period.toId} data-testid="past-interval" className="py-3">
               <p className="text-xs font-semibold text-slate-800">{periodLabel(i.period)}</p>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -74,6 +75,11 @@ export function TrendHistory({ intervals, target }: { intervals: IntervalAnalysi
               {i.feedback.map((f) => (
                 <p key={f.pattern.id} className="mt-0.5 text-xs text-slate-700">
                   {f.domain === 'diet' ? '식단' : '운동'} · {buildFeedbackView(i, f, target).title}
+                </p>
+              ))}
+              {reviews[n]?.map((r) => (
+                <p key={r.id} data-testid="past-todo-review" className="mt-0.5 text-xs text-slate-500">
+                  지난 할 일 · {r.text} → {STATUS_LABELS[r.result.status]}
                 </p>
               ))}
             </li>

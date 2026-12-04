@@ -22,6 +22,7 @@ import {
   type MetricState,
 } from './inbodyCompare'
 import { sumMeals } from './nutrition'
+import type { TodoRule } from './todoProgress'
 import { HISTORY_KEEP_DAYS, HISTORY_MIN_KEEP, type RecordedExercise, type WorkoutSessionRecord } from './workoutHistory'
 import { mergeSessions, MUSCLE_GROUP_LABEL, type MuscleGroupKey } from './workoutSummary'
 
@@ -72,6 +73,8 @@ export const INTERVAL_RULES = {
   todoLessReps: 2,
   todoMaxAddSets: 3,
   todoMaxRestDays: 3,
+  /** 단백질 할 일은 하루 이 g까지만 더 먹기(부족분이 더 커도). 점검도 이 양만큼 늘었는지로 본다 */
+  todoMaxAddProteinG: 25,
   /** 체지방 1kg ≈ 7700kcal (대략) */
   kcalPerKgFat: 7700,
 } as const
@@ -263,6 +266,8 @@ export interface Evidence {
 
 export interface Todo {
   text: string
+  /** 기록으로 지켰는지 확인하는 방법(todoProgress가 읽는다) */
+  rule: TodoRule
   current: number
   target: number
   unit: string
@@ -749,8 +754,15 @@ export function findDietPatterns(d: DietAnalysis, target: NutritionTarget | null
             target: 1,
             unit: '회/주말',
             food: food.name,
+            rule: { type: 'food-limit', food: food.name, scope: 'weekend', max: 1 },
           }
-        : { text: '주말 한 끼는 가볍게 먹기', current: 0, target: 1, unit: '끼/주말' },
+        : {
+            text: `주말은 하루 ${limit.toLocaleString('ko-KR')}kcal 이하로`,
+            current: weekendAvg,
+            target: limit,
+            unit: 'kcal',
+            rule: { type: 'calorie-limit', scope: 'weekend', max: limit },
+          },
     })
   }
 
@@ -772,13 +784,15 @@ export function findDietPatterns(d: DietAnalysis, target: NutritionTarget | null
         target: aim,
         unit: '%',
         ...(food ? { food: food.name } : {}),
+        rule: { type: 'evening-share', base: share, max: aim },
       },
     })
   }
 
   const p = d.protein
   if (p && p.target !== null && p.average * 100 < p.target * INTERVAL_RULES.proteinLowPercent) {
-    const missing = Math.round(p.target - p.average)
+    // 부족분이 커도 할 일은 현실적인 양(하루 최대 todoMaxAddProteinG)까지. 피드백 설명은 실제 부족분(todo.target − current)을 쓴다
+    const addGrams = Math.min(INTERVAL_RULES.todoMaxAddProteinG, Math.round(p.target - p.average))
     const headline = { label: '목표 대비', value: p.percent!, unit: '%' }
     add({
       id: 'protein_low',
@@ -787,7 +801,14 @@ export function findDietPatterns(d: DietAnalysis, target: NutritionTarget | null
       headline,
       evidence: [{ label: '하루 평균 단백질', value: p.average, unit: 'g' }, headline],
       strength: strengthOf((p.average / p.target) * 100, INTERVAL_RULES.proteinLowPercent, STRENGTH_FULL_AT.proteinPercent),
-      todo: { text: `단백질을 하루 ${missing}g 더 먹기`, current: p.average, target: p.target, unit: 'g' },
+      todo: {
+        text: `단백질을 하루 ${addGrams}g 더 먹기`,
+        current: p.average,
+        target: p.target,
+        unit: 'g',
+        // 점검: 하루 평균이 base보다 addGrams만큼 늘면 지킴, 절반 이상 늘면 절반
+        rule: { type: 'protein-min', base: p.average, target: p.average + addGrams },
+      },
     })
   }
 
@@ -811,7 +832,13 @@ export function findDietPatterns(d: DietAnalysis, target: NutritionTarget | null
         { label: '하루 권장 최소', value: min, unit: 'kcal' },
       ],
       strength: strengthOf((d.underDays / d.loggedDays) * 100, INTERVAL_RULES.underEatDaysPercent, STRENGTH_FULL_AT.underEatDaysPercent),
-      todo: { text: '하루 한 끼 더 챙겨 먹기', current: d.mealsPerDay ?? 0, target: round1((d.mealsPerDay ?? 0) + 1), unit: '끼/일' },
+      todo: {
+        text: '하루 한 끼 더 챙겨 먹기',
+        current: d.mealsPerDay ?? 0,
+        target: round1((d.mealsPerDay ?? 0) + 1),
+        unit: '끼/일',
+        rule: { type: 'meals-min', base: d.mealsPerDay ?? 0, target: round1((d.mealsPerDay ?? 0) + 1) },
+      },
     })
   }
   return out
@@ -848,7 +875,13 @@ export function findWorkoutPatterns(w: WorkoutAnalysis): Pattern[] {
       headline,
       evidence: [headline, { label: '기간 안 운동', value: w.sessions, unit: '회' }],
       strength: strengthOf((w.sessions / w.periodDays) * 7, INTERVAL_RULES.minSessionsPerWeek, STRENGTH_FULL_AT.sessionsPerWeek),
-      todo: { text: `주 ${INTERVAL_RULES.minSessionsPerWeek}회 이상 운동하기`, current: w.perWeek, target: INTERVAL_RULES.minSessionsPerWeek, unit: '회/주' },
+      todo: {
+        text: `주 ${INTERVAL_RULES.minSessionsPerWeek}회 이상 운동하기`,
+        current: w.perWeek,
+        target: INTERVAL_RULES.minSessionsPerWeek,
+        unit: '회/주',
+        rule: { type: 'sessions-min', base: w.perWeek, target: INTERVAL_RULES.minSessionsPerWeek },
+      },
     })
   }
 
@@ -877,6 +910,7 @@ export function findWorkoutPatterns(w: WorkoutAnalysis): Pattern[] {
         current: last.kg,
         target: kg,
         unit: 'kg',
+        rule: { type: 'top-set', exerciseId: e.exerciseId, name: shortExerciseName(e.name), baseKg: last.kg, kg, reps },
       },
     })
   }
@@ -886,6 +920,8 @@ export function findWorkoutPatterns(w: WorkoutAnalysis): Pattern[] {
     const needed = (perWeek(w.upperSets) * INTERVAL_RULES.lowerToUpperPercent) / 100
     const extra = Math.min(INTERVAL_RULES.todoMaxAddSets, Math.max(1, Math.ceil(needed - perWeek(w.lowerSets))))
     const headline = { label: '상체 대비 하체', value: w.lowerToUpperPercent!, unit: '%' }
+    // 확인은 주당 세트를 정수로 센다
+    const base = Math.round(perWeek(w.lowerSets))
     add({
       id: 'lower_body_imbalance',
       title: '부위 쏠림(하체 부족)',
@@ -898,7 +934,13 @@ export function findWorkoutPatterns(w: WorkoutAnalysis): Pattern[] {
         ...(w.unknownGroupSets > 0 ? [{ label: '부위를 몰라 뺀 세트', value: w.unknownGroupSets, unit: '세트' }] : []),
       ],
       strength: strengthOf((w.lowerSets / w.upperSets) * 100, INTERVAL_RULES.lowerToUpperPercent, STRENGTH_FULL_AT.lowerToUpperPercent),
-      todo: { ...splitSets(w.lowerExercises, extra), current: round1(perWeek(w.lowerSets)), target: round1(perWeek(w.lowerSets) + extra), unit: '세트/주' },
+      todo: {
+        ...splitSets(w.lowerExercises, extra),
+        current: round1(perWeek(w.lowerSets)),
+        target: round1(perWeek(w.lowerSets) + extra),
+        unit: '세트/주',
+        rule: { type: 'sets-add', group: 'LEGS', base, target: base + extra },
+      },
     })
   }
 
@@ -911,7 +953,13 @@ export function findWorkoutPatterns(w: WorkoutAnalysis): Pattern[] {
       headline,
       evidence: [headline],
       strength: strengthOf(w.longestRestDays, INTERVAL_RULES.longGapDays, STRENGTH_FULL_AT.longGapDays),
-      todo: { text: `연속 휴식은 ${INTERVAL_RULES.todoMaxRestDays}일 이하로`, current: w.longestRestDays, target: INTERVAL_RULES.todoMaxRestDays, unit: '일' },
+      todo: {
+        text: `연속 휴식은 ${INTERVAL_RULES.todoMaxRestDays}일 이하로`,
+        current: w.longestRestDays,
+        target: INTERVAL_RULES.todoMaxRestDays,
+        unit: '일',
+        rule: { type: 'rest-gap', base: w.longestRestDays, max: INTERVAL_RULES.todoMaxRestDays },
+      },
     })
   }
   return out

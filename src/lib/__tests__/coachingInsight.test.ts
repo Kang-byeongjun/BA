@@ -132,7 +132,18 @@ describe('보완할 점 문장', () => {
       expect(isValidLine(line), line).toBe(true)
       expect(line.length).toBeLessThanOrEqual(MAX_LINE_LENGTH)
     }
-    expect(exampleLine(gaps[3], p)).toBe('단백질이 목표의 62%예요. 오늘 +50g 채워요')
+    // 62%와 50g은 모두 최근 7일 하루 평균 기준(80g / 130g, 130 − 80)
+    expect(exampleLine(gaps[3], p)).toBe('단백질이 목표의 62%예요. 하루 평균 50g 더 채워요')
+  })
+
+  it('단백질 문장의 g은 달성률과 같은 기준(하루 부족분)이어야 하고, "하루"로 기준을 드러낸다', () => {
+    const protein = { id: 'protein', label: '단백질 달성률', current: 62, target: 100, unit: '%' } as const
+    expect(isValidLine('단백질이 목표의 38% 부족해요. 오늘 +20g 드세요', protein, p)).toBe(false) // 20g은 근거 없는 숫자, "오늘"
+    expect(isValidLine('단백질이 목표의 62%예요. 오늘 +50g 채워요', protein, p)).toBe(false) // 하루 평균을 "오늘"로
+    expect(isValidLine('단백질이 하루 평균 20g 부족해요', protein, p)).toBe(false) // 하루 부족분은 50g
+    expect(isValidLine('단백질이 목표의 62%예요. 50g 더 채워요', protein, p)).toBe(false) // 기준(하루)이 없음
+    expect(isValidLine('단백질이 하루 평균 50g 부족해요(목표의 62%)', protein, p)).toBe(true)
+    expect(isValidLine('단백질이 목표보다 38% 부족해요. 매끼 채워요', protein, p)).toBe(true) // g 없이 %만
   })
 
   it('AI 문장 검사: 길이 초과·숫자 없음·칭찬은 탈락', () => {

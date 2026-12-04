@@ -254,7 +254,22 @@ export function pickGaps(goal: CoachingGoal, verdict: Verdict, r: CardResultFact
 export const MAX_LINE_LENGTH = 35 // "25자 안팎"에서 한참 넘으면 버린다
 const PRAISE = /(잘하|잘했|훌륭|멋지|멋져|대단|칭찬|최고|굿|좋아요|좋은 흐름|순조|성공|해냈|내일도|화이팅|파이팅|응원|축하)/
 
+/** 단백질 하루 부족분(g) = 목표 − 최근 7일 하루 평균. 달성률(%)과 같은 기준(하루 평균)이다 */
 const proteinMissingGrams = (p: ProcessFacts) => Math.max(5, p.avgProtein === null ? 0 : p.targetProtein - p.avgProtein)
+
+/**
+ * 단백질 문장의 g 숫자 검사. 달성률은 "최근 7일 하루 평균" 기준이라 g도 같은 기준이어야 한다.
+ * - g 숫자는 하루 부족분(±1g)만 허용한다(AI는 g 값을 받지 않아 지어낸 숫자를 쓸 수 있다)
+ * - g 숫자가 있으면 "하루"를 넣어 기준을 드러내야 한다
+ * - "오늘"은 쓰지 않는다(오늘 남은 양은 계산하지 않는다)
+ */
+function proteinBasisOk(t: string, p: ProcessFacts): boolean {
+  if (t.includes('오늘')) return false
+  const grams = [...t.matchAll(/(\d+(?:\.\d+)?)\s*g/g)].map((m) => Number(m[1]))
+  if (grams.length === 0) return true
+  const missing = proteinMissingGrams(p)
+  return t.includes('하루') && grams.every((g) => Math.abs(g - missing) <= 1)
+}
 
 /** 문장에 들어 있어야 하는 "목표와의 차이" 숫자: 목표값 또는 부족한 양(단백질은 부족한 g도 인정) */
 export function gapNumbers(gap: Gap, p?: ProcessFacts): number[] {
@@ -266,12 +281,14 @@ export function gapNumbers(gap: Gap, p?: ProcessFacts): number[] {
 /**
  * AI가 쓴 문장이 규칙(길이·숫자 포함·칭찬 금지)을 지키는지.
  * gap을 주면 "목표와의 차이" 숫자(목표값 또는 부족한 양)도 들어 있어야 통과한다.
+ * 단백질은 p도 주면 g 숫자가 달성률과 같은 기준(하루 부족분)인지 본다.
  */
 export function isValidLine(line: unknown, gap?: Gap, p?: ProcessFacts): line is string {
   if (typeof line !== 'string') return false
   const t = line.trim()
   if (!(t.length > 0 && t.length <= MAX_LINE_LENGTH && /\d/.test(t) && !PRAISE.test(t))) return false
   if (!gap) return true
+  if (gap.id === 'protein' && p && !proteinBasisOk(t, p)) return false
   const allowed = gapNumbers(gap, p)
   const found = (t.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => round1(Number(n)))
   return found.some((n) => allowed.some((a) => Math.abs(a - n) < 0.05))
@@ -288,7 +305,7 @@ export function exampleLine(gap: Gap, p: ProcessFacts): string {
         : `골격근 ${signed(n)}kg, 목표 ${signed(gap.target)}kg예요. 운동을 올려요`
     case 'protein': {
       const missing = proteinMissingGrams(p)
-      return `단백질이 목표의 ${n}%예요. 오늘 +${missing}g 채워요`
+      return `단백질이 목표의 ${n}%예요. 하루 평균 ${missing}g 더 채워요`
     }
     case 'diet':
       return `식단 목표 달성이 ${n}일이에요. ${Math.max(1, gap.target - n)}일만 더 맞춰 봐요`

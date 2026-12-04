@@ -195,7 +195,7 @@ export default function NutritionCalendar({ onNavigateTab }: Props) {
               <p className="text-xs font-medium text-slate-500">식단</p>
               <button
                 onClick={() => onNavigateTab('meals')}
-                className="shrink-0 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white"
+                className="shrink-0 rounded-full bg-primary active:bg-primary-dark px-2.5 py-1 text-[11px] font-semibold text-white"
               >
                 + 추가 등록
               </button>
@@ -240,7 +240,7 @@ export default function NutritionCalendar({ onNavigateTab }: Props) {
               <p className="text-xs font-medium text-slate-500">운동</p>
               <button
                 onClick={() => onNavigateTab('workout')}
-                className="shrink-0 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white"
+                className="shrink-0 rounded-full bg-primary active:bg-primary-dark px-2.5 py-1 text-[11px] font-semibold text-white"
               >
                 + 추가 등록
               </button>

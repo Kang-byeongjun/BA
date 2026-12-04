@@ -224,7 +224,7 @@ export default function UpdatesPanel({ onClose }: Props) {
         <div className="border-t border-slate-100 px-5 py-3">
           <button
             onClick={onClose}
-            className="w-full rounded-full bg-slate-900 py-3 text-sm font-semibold text-white"
+            className="w-full rounded-full bg-primary active:bg-primary-dark py-3 text-sm font-semibold text-white"
           >
             닫기
           </button>
