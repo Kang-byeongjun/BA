@@ -1,3 +1,4 @@
+import { stepLabel } from './steps'
 import { useState } from 'react'
 import { describeNutritionRationale } from '../../services/nutritionTargetService'
 import { NUTRIENT_LABELS, NUTRIENT_UNITS, type NutritionTarget, type UserProfile, type WorkoutProfile } from '../../types'
@@ -25,7 +26,7 @@ export default function NutritionTargetReview({ initial, profile, workoutProfile
   return (
     <div className="flex h-full flex-col px-6 pb-8 pt-12">
       <div className="mb-6">
-        <p className="text-sm font-semibold text-primary">3 / 3</p>
+        <p className="text-sm font-semibold text-primary">{stepLabel('target')}</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">개인 영양 목표가 완성됐어요</h1>
         <p className="mt-1 text-sm text-slate-500">
           입력하신 InBody 데이터를 기반으로 계산된 하루 목표예요. 필요하면 직접 수정할 수 있어요.

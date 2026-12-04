@@ -1,3 +1,4 @@
+import { stepLabel } from './steps'
 import type { ReactNode } from 'react'
 import { Flame, Dumbbell, Scale, HeartPulse } from 'lucide-react'
 import { GOAL_LABELS, type Goal } from '../../types'
@@ -20,7 +21,7 @@ export default function GoalSelect({ value, onSelect, onNext, onDemo }: Props) {
   return (
     <div className="flex h-full flex-col px-6 pb-8 pt-12">
       <div className="mb-8">
-        <p className="text-sm font-semibold text-primary">1 / 3</p>
+        <p className="text-sm font-semibold text-primary">{stepLabel('goal')}</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">관리 목적을 선택해주세요</h1>
         <p className="mt-1 text-sm text-slate-500">목적에 맞춰 개인 영양 목표를 만들어드려요.</p>
       </div>

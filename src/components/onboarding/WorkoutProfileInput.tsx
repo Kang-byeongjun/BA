@@ -1,3 +1,4 @@
+import { stepLabel } from './steps'
 import { useState } from 'react'
 import {
   PAIN_AREA_LABELS,
@@ -43,7 +44,7 @@ export default function WorkoutProfileInput({ initial, onBack, onNext }: Props) 
   return (
     <div className="flex h-full flex-col px-6 pb-8 pt-12">
       <div className="mb-6">
-        <p className="text-sm font-semibold text-primary">3 / 4</p>
+        <p className="text-sm font-semibold text-primary">{stepLabel('workout')}</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">운동 스타일을 알려주세요</h1>
         <p className="mt-1 text-sm text-slate-500">맞춤 운동 루틴을 만드는 데 사용할게요.</p>
       </div>

@@ -1,3 +1,4 @@
+import { stepLabel } from './steps'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import type { InBodyBodyType } from '../../lib/inBodyBodyType'
@@ -104,7 +105,7 @@ export default function InBodyInput({ initial, initialMode = 'full', onBack, onN
   return (
     <div className="flex h-full flex-col px-6 pb-8 pt-12">
       <div className="mb-6">
-        <p className="text-sm font-semibold text-primary">2 / 4</p>
+        <p className="text-sm font-semibold text-primary">{stepLabel('inbody')}</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">InBody 정보를 입력해주세요</h1>
         <p className="mt-1 text-sm text-slate-500">최근 InBody 측정 결과를 입력하면 목표를 계산해드려요.</p>
       </div>
