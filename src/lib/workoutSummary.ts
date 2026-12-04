@@ -79,6 +79,8 @@ export interface WorkoutDashboardSummary {
   nextRoutine: { day: number; label: string } | null
   /** 이번 주 부위별 볼륨(큰 순서). 볼륨이 0인 부위는 빠진다 */
   muscleVolumes: { group: MuscleGroupKey; label: string; volume: number }[]
+  /** 이번 주 부위별 세트 수(많은 순서). 균형 안내 문구는 이 값으로 만든다 */
+  muscleSets: { group: MuscleGroupKey; label: string; sets: number }[]
   /** 최근 운동(최신 순, 최대 RECENT_LIMIT개) */
   recent: SummarySession[]
 }
@@ -190,6 +192,21 @@ function muscleVolumesOf(records: WorkoutSessionRecord[]): WorkoutDashboardSumma
     .sort((a, b) => b.volume - a.volume)
 }
 
+/** 부위별 세트 수(무게 0인 세트도 센다). 변화 추이의 하체·상체 세트 비교와 같은 방식 */
+function muscleSetsOf(records: WorkoutSessionRecord[]): WorkoutDashboardSummary['muscleSets'] {
+  const sum = new Map<MuscleGroupKey, number>()
+  for (const r of records) {
+    for (const e of r.exercises) {
+      const key: MuscleGroupKey = e.group && e.group in MUSCLE_GROUP_LABEL ? e.group : 'OTHER'
+      sum.set(key, (sum.get(key) ?? 0) + e.sets.length)
+    }
+  }
+  return [...sum]
+    .map(([group, sets]) => ({ group, label: MUSCLE_GROUP_LABEL[group], sets }))
+    .filter((g) => g.sets > 0)
+    .sort((a, b) => b.sets - a.sets)
+}
+
 const volumeIn = (records: WorkoutSessionRecord[]) =>
   round1(records.reduce((s, r) => s + (Number.isFinite(r.totalVolume) ? r.totalVolume : 0), 0))
 
@@ -231,6 +248,7 @@ export function getWorkoutSummary(input: WorkoutSummaryInput, now: number): Work
     lastWorkout: last ? { ...last, daysAgo: calendarDaysBetween(last.startTime, now) } : null,
     nextRoutine: nextRoutineOf(history, input.routine),
     muscleVolumes: muscleVolumesOf(thisWeekRecords),
+    muscleSets: muscleSetsOf(thisWeekRecords),
     recent: sessions.slice(0, RECENT_LIMIT),
   }
 }

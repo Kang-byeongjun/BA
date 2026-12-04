@@ -6,9 +6,11 @@ import { DEFAULT_WORKOUT_PROFILE, type Goal, type NutritionTarget, type UserProf
 import GoalSelect from './GoalSelect'
 import InBodyInput, { type InBodyEntryMode, type InBodyFormValues } from './InBodyInput'
 import NutritionTargetReview from './NutritionTargetReview'
+import type { OnboardingStep } from './steps'
 import WorkoutProfileInput from './WorkoutProfileInput'
 
-type Step = 'goal' | 'inbody' | 'workout' | 'target'
+// 단계 순서·개수는 steps.ts 한 곳에서 정한다(화면의 "1 / 4" 표시와 같은 값)
+type Step = OnboardingStep
 
 const EMPTY_INBODY: InBodyFormValues = {
   gender: 'male',

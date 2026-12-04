@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { RoutineExercise, WorkoutResult } from '../../../server/engine/types'
 import { addExercise, addTypedExercise, isTypedExercise, removeExercise, replaceExercise, takenIdsOf, type EditContext } from '../../lib/routineEdit'
+import ExerciseDetailSheet from './ExerciseDetailSheet'
+import ExerciseThumb from './ExerciseThumb'
 import RoutineExercisePicker from './RoutineExercisePicker'
 
 /**
@@ -37,17 +39,21 @@ interface ItemActions {
   onRemove: () => void
 }
 
-function ExerciseItem({ exercise, showReason, actions }: { exercise: RoutineExercise; showReason: boolean; actions?: ItemActions }) {
+function ExerciseItem({ exercise, showReason, actions, onOpen }: { exercise: RoutineExercise; showReason: boolean; actions?: ItemActions; onOpen: () => void }) {
   const rx = exercise.prescription ? prescriptionText(exercise.prescription) : null
 
   return (
-    <li className="rounded-2xl border border-slate-100 bg-white p-4">
+    // 행을 누르면 종목 상세(근육 맵·수행 방법)가 열린다. 바꾸기·삭제 버튼은 아래에서 전파를 막아 열리지 않게 한다.
+    <li onClick={onOpen} className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary-dark">
           {exercise.order}
         </span>
+        <button type="button" aria-label={`${exercise.name} 운동 방법 보기`} className="shrink-0">
+          <ExerciseThumb id={exercise.id} />
+        </button>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-slate-900">
+          <p className="line-clamp-2 break-words font-semibold text-slate-900">
             {exercise.name}
             {exercise.custom && (
               <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
@@ -56,40 +62,45 @@ function ExerciseItem({ exercise, showReason, actions }: { exercise: RoutineExer
             )}
           </p>
           {showReason && <p className="mt-1 text-sm text-slate-500">{exercise.reason}</p>}
-          <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-medium">
+          {exercise.prescription && (
+            <p className="mt-1 text-lg font-bold text-primary-dark">× {range(exercise.prescription.setsMin, exercise.prescription.setsMax)}세트</p>
+          )}
+          <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-medium">
             {rx ? (
               <>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{rx.main}</span>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{rx.rest}</span>
+                <span className="rounded-full bg-primary-softer px-2 py-0.5 text-primary-dark">{rx.main}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{rx.rest}</span>
               </>
             ) : (
-              <span className="rounded-full bg-sky-50 px-2.5 py-1 text-sky-700">유산소 · 남은 시간 동안 편한 강도로</span>
+              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">유산소 · 남은 시간 동안 편한 강도로</span>
             )}
           </div>
         </div>
-        {actions && (
-          <div className="flex shrink-0 gap-1 text-xs font-semibold">
-            <button
-              onClick={actions.onReplace}
-              aria-label={`${exercise.name} 바꾸기`}
-              className="rounded-full border border-slate-200 px-2.5 py-1 text-slate-600"
-            >
-              바꾸기
-            </button>
-            <button
-              onClick={actions.onRemove}
-              aria-label={`${exercise.name} 삭제`}
-              className="rounded-full border border-rose-200 px-2.5 py-1 text-rose-600"
-            >
-              삭제
-            </button>
-          </div>
-        )}
       </div>
 
       {exercise.caution && (
         <div role="note" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {exercise.caution.text}
+        </div>
+      )}
+
+      {actions && (
+        // 바꾸기·삭제는 행 맨 아래에 둔다(좁은 칸에서 글자가 접히지 않게). 누르면 상세 창이 열리지 않도록 전파를 막는다.
+        <div className="mt-3 flex gap-2 text-sm font-semibold" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={actions.onReplace}
+            aria-label={`${exercise.name} 바꾸기`}
+            className="min-h-10 flex-1 rounded-full border border-slate-200 px-3 py-2 text-slate-600"
+          >
+            바꾸기
+          </button>
+          <button
+            onClick={actions.onRemove}
+            aria-label={`${exercise.name} 삭제`}
+            className="min-h-10 flex-1 rounded-full border border-rose-200 px-3 py-2 text-rose-600"
+          >
+            삭제
+          </button>
         </div>
       )}
     </li>
@@ -101,6 +112,8 @@ type PickerState = { mode: 'replace'; order: number } | { mode: 'add' } | null
 export default function RoutineView({ result, onStart, edit, edited = false }: Props) {
   const [dayIndex, setDayIndex] = useState(0)
   const [picker, setPicker] = useState<PickerState>(null)
+  // 상세 창(근육 맵·수행 방법)을 열어 둔 종목
+  const [detail, setDetail] = useState<{ id: string; name: string } | null>(null)
   // 일차의 마지막 종목을 지우려 할 때 한 번 확인받는다
   const [confirmRemoveOrder, setConfirmRemoveOrder] = useState<number | null>(null)
   const days = result.days
@@ -112,7 +125,7 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
   return (
     <div className="space-y-3">
       {result.goalReason && (
-        <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{result.goalReason}</p>
+        <p className="rounded-2xl bg-primary-softer px-4 py-3 text-sm text-primary-dark">{result.goalReason}</p>
       )}
 
       <p className="text-sm text-slate-600">{edited ? EDITED_NOTICE : isFallback ? FALLBACK_NOTICE : result.summary}</p>
@@ -131,7 +144,7 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
                   setConfirmRemoveOrder(null)
                 }}
                 className={`shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition ${
-                  selected ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-100 bg-white text-slate-500'
+                  selected ? 'border-primary bg-primary-softer text-primary-dark' : 'border-slate-100 bg-white text-slate-500'
                 }`}
               >
                 {d.day}일차 · {d.label}
@@ -144,7 +157,7 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
       {current && onStart && (
         <button
           onClick={() => onStart(current)}
-          className="w-full rounded-full bg-emerald-500 py-3 font-semibold text-white shadow-lg shadow-emerald-200"
+          className="w-full rounded-full bg-primary py-3 font-semibold text-white shadow-lg shadow-primary/25"
         >
           이 루틴으로 운동 시작
         </button>
@@ -157,6 +170,7 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
               key={`${current.day}-${e.order}-${e.id}`}
               exercise={e}
               showReason={!isFallback}
+              onOpen={() => setDetail({ id: e.id, name: e.name })}
               actions={
                 edit
                   ? {
@@ -185,7 +199,7 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
                 edit.onChange(removeExercise(result, current.day, confirmRemoveOrder))
                 setConfirmRemoveOrder(null)
               }}
-              className="flex-1 rounded-full bg-rose-500 py-1.5 font-semibold text-white"
+              className="flex-1 rounded-full border border-rose-600 bg-white py-1.5 font-semibold text-rose-600"
             >
               지우기
             </button>
@@ -196,7 +210,7 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
       {current && edit && (
         <button
           onClick={() => setPicker({ mode: 'add' })}
-          className="w-full rounded-full border-2 border-dashed border-emerald-300 py-2.5 text-sm font-semibold text-emerald-700"
+          className="w-full rounded-full border-2 border-dashed border-primary-soft py-2.5 text-sm font-semibold text-primary-dark"
         >
           + 종목 추가
         </button>
@@ -229,6 +243,8 @@ export default function RoutineView({ result, onStart, edit, edited = false }: P
           onClose={() => setPicker(null)}
         />
       )}
+
+      {detail && <ExerciseDetailSheet id={detail.id} name={detail.name} onClose={() => setDetail(null)} />}
 
       {result.prescriptionNote && <p className="text-xs text-slate-400">참고: {result.prescriptionNote}</p>}
     </div>
