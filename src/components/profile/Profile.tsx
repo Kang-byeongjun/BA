@@ -274,8 +274,8 @@ export default function Profile() {
         )}
       </div>
 
-      <div className="rounded-2xl bg-slate-900 p-5 text-white">
-        <p className="text-xs text-slate-300">나의 목표</p>
+      <div className="rounded-2xl bg-primary p-5 text-white">
+        <p className="text-xs text-white/75">나의 목표</p>
         <p className="mt-1 text-lg font-bold">{GOAL_LABELS[profile.goal]}</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {GOALS.map((goal) => (
@@ -283,7 +283,7 @@ export default function Profile() {
               key={goal}
               onClick={() => handleGoalChange(goal)}
               className={`rounded-xl py-2 text-xs font-semibold ${
-                goal === profile.goal ? 'bg-primary text-white' : 'bg-white/10 text-slate-300'
+                goal === profile.goal ? 'bg-white text-primary' : 'bg-white/15 text-white'
               }`}
             >
               {GOAL_LABELS[goal]}

@@ -86,7 +86,7 @@ function WithRecords({ summary, weekDots }: Pick<WorkoutCardData, 'summary' | 'w
               <span
                 data-testid={`week-dot-${i}`}
                 data-done={weekDots[i] ? 'true' : 'false'}
-                className={`h-3 w-3 rounded-full ${weekDots[i] ? 'bg-slate-900' : 'bg-slate-200'}`}
+                className={`h-3 w-3 rounded-full ${weekDots[i] ? 'bg-primary' : 'bg-slate-200'}`}
               />
               <span className="text-xs text-slate-400">{name}</span>
             </div>

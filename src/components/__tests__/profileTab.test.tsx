@@ -137,7 +137,7 @@ describe('나의 목표 — 식단 목적과 운동 목표를 함께 바꾼다',
     put('profile', { ...DEMO_PROFILE, goal: 'muscle_gain' })
     put('workoutProfile', { ...DEMO_WORKOUT_PROFILE, goal: 'fat_loss' })
     open()
-    const selected = (name: string) => screen.getByRole('button', { name }).className.includes('bg-primary')
+    const selected = (name: string) => screen.getByRole('button', { name }).className.split(' ').includes('bg-white') // 선택됨: 흰 배경 + 와인색 글씨
     expect(selected('근육 증가')).toBe(true)
     expect(selected('체지방 감량')).toBe(false)
   })
